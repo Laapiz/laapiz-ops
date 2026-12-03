@@ -20,6 +20,14 @@ export async function proxy(request: NextRequest) {
     },
   );
 
+  // Confirmation links sent to the site root are passed on to the callback.
+  if (request.nextUrl.pathname === "/" && request.nextUrl.searchParams.has("code")) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/auth/callback";
+    return NextResponse.redirect(url);
+  }
+  if (request.nextUrl.pathname.startsWith("/auth/")) return response;
+
   const { data } = await supabase.auth.getClaims();
   const signedIn = !!data?.claims;
   const isLogin = request.nextUrl.pathname.startsWith("/login");

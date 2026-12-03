@@ -1,10 +1,20 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { Suspense, useActionState, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { signIn, signUp } from "./actions";
 
 export default function LoginPage() {
+  return (
+    <Suspense>
+      <LoginForm />
+    </Suspense>
+  );
+}
+
+function LoginForm() {
   const [mode, setMode] = useState<"in" | "up">("in");
+  const confirmed = useSearchParams().get("confirmed");
   const [state, action, pending] = useActionState(mode === "in" ? signIn : signUp, null);
 
   return (
@@ -23,6 +33,7 @@ export default function LoginPage() {
           <input name="password" type="password" required minLength={10} className="input"
             autoComplete={mode === "in" ? "current-password" : "new-password"} />
         </label>
+        {confirmed && !state && <p className="text-sm text-green-700">Email confirmed. Sign in to continue.</p>}
         {state?.error && <p className="text-sm text-red-600">{state.error}</p>}
         <button className="btn w-full" disabled={pending}>{mode === "in" ? "Sign in" : "Create account"}</button>
         <button type="button" className="w-full text-sm text-indigo-600"
