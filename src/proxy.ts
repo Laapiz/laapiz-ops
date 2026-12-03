@@ -26,7 +26,9 @@ export async function proxy(request: NextRequest) {
     url.pathname = "/auth/callback";
     return NextResponse.redirect(url);
   }
-  if (request.nextUrl.pathname.startsWith("/auth/")) return response;
+  const path = request.nextUrl.pathname;
+  // Sign-in links, Shopify callbacks/webhooks and cron check their own credentials.
+  if (path.startsWith("/auth/") || path.startsWith("/api/shopify/") || path.startsWith("/api/cron/")) return response;
 
   const { data } = await supabase.auth.getClaims();
   const signedIn = !!data?.claims;

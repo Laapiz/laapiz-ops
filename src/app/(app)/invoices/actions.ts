@@ -8,6 +8,11 @@ import { extractInvoice } from "@/lib/invoice-extract";
 import { readInvoicePdf } from "@/lib/invoice-text";
 import { readInvoiceCsv } from "@/lib/invoice-csv";
 
+
+async function afterStockChange(productIds?: string[]) {
+  try { const { pushStock } = await import("@/lib/channels/sync"); await pushStock(productIds); } catch { /* shown on the Channels page */ }
+}
+
 const ALLOWED = ["application/pdf", "image/jpeg", "image/png", "image/webp", "text/csv", "application/vnd.ms-excel"];
 
 export async function uploadInvoice(_: unknown, f: FormData) {
@@ -177,6 +182,8 @@ export async function postInvoice(invoiceId: string) {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("ops_post_invoice", { p_invoice: invoiceId });
   if (error) return { error: error.message };
+  const { data: posted } = await supabase.from("ops_invoice_lines").select("product_id").eq("invoice_id", invoiceId);
+  await afterStockChange((posted ?? []).map((l) => l.product_id).filter(Boolean) as string[]);
   revalidatePath("/invoices");
   revalidatePath(`/invoices/${invoiceId}`);
   revalidatePath("/products");

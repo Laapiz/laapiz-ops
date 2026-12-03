@@ -11,8 +11,8 @@ export type ChannelInfo = {
 export const CHANNELS: ChannelInfo[] = [
   {
     id: "shopify",
-    env: ["SHOPIFY_STORE_DOMAIN", "SHOPIFY_ADMIN_TOKEN"],
-    howTo: "Shopify admin → Settings → Apps → Develop apps → Create an app. Give it read_orders, write_fulfillments, read_products and write_inventory, install it, and copy the Admin API access token.",
+    env: ["SHOPIFY_STORE_DOMAIN", "SHOPIFY_CLIENT_ID", "SHOPIFY_CLIENT_SECRET", "SUPABASE_SERVICE_ROLE_KEY"],
+    howTo: "Create an app in the Shopify Dev Dashboard (dev.shopify.com) with the order, product, inventory and fulfilment scopes, add the keys to Vercel, then click Connect below.",
     approval: "instant",
   },
   {

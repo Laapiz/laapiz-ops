@@ -3,6 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 
+
+async function afterStockChange(productIds?: string[]) {
+  try { const { pushStock } = await import("@/lib/channels/sync"); await pushStock(productIds); } catch { /* shown on the Channels page */ }
+}
+
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const num = (f: FormData, k: string) => {
   const v = str(f, k);
@@ -39,6 +44,7 @@ export async function adjustStock(_: unknown, f: FormData) {
     product_id: str(f, "product_id"), qty_change: qty, reason: str(f, "reason") || "adjustment", note: str(f, "note"),
   });
   if (error) return { error: error.message };
+  await afterStockChange([str(f, "product_id")]);
   revalidatePath("/products");
   return { ok: "Stock updated." };
 }
@@ -57,6 +63,7 @@ export async function saveListing(_: unknown, f: FormData) {
   if (!row.external_sku) return { error: "Channel SKU is required." };
   const { error } = await supabase.from("ops_listings").upsert(row, { onConflict: "channel_id,external_sku" });
   if (error) return { error: error.message };
+  await afterStockChange([row.product_id]);
   revalidatePath(`/products/${row.product_id}`);
   return { ok: "Listing saved." };
 }

@@ -380,3 +380,12 @@ grant execute on function public.ops_import_order(jsonb) to authenticated, servi
 
 -- Units per case for invoice lines (qty and unit_cost stay in single units).
 alter table public.ops_invoice_lines add column if not exists pack integer not null default 1 check (pack > 0);
+
+-- Channel tokens (e.g. Shopify OAuth). No policies: only the server's service role can read them.
+create table if not exists public.ops_channel_secrets (
+  channel_id text primary key references public.ops_channels(id),
+  data jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+alter table public.ops_channel_secrets enable row level security;
+alter table public.ops_listings add column if not exists inventory_item_id text;
