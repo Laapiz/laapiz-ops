@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import Anthropic from "@anthropic-ai/sdk";
 import { extractInvoice } from "@/lib/invoice-extract";
 
 const ALLOWED = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
@@ -25,13 +26,30 @@ export async function uploadInvoice(_: unknown, f: FormData) {
     .single();
   if (error || !inv) return { error: error?.message ?? "Couldn't save the invoice." };
 
-  if (!process.env.ANTHROPIC_API_KEY) {
-    await supabase.from("ops_invoices").update({ message: "Automatic reading isn't set up yet, so enter the lines by hand." }).eq("id", inv.id);
-    redirect(`/invoices/${inv.id}`);
-  }
+  await readInto(inv.id, bytes, file.type, String(f.get("supplier_name") ?? "").trim());
+  redirect(`/invoices/${inv.id}`);
+}
 
+function friendlyError(e: unknown) {
+  if (e instanceof Anthropic.APIError) {
+    const msg = e.message.toLowerCase();
+    if (msg.includes("credit balance")) return "Invoice reading is paused: the Anthropic account has no credit. Add credit at console.anthropic.com, then click Read again.";
+    if (e instanceof Anthropic.AuthenticationError) return "Invoice reading isn't set up correctly: the Anthropic API key was rejected. Check ANTHROPIC_API_KEY in Vercel.";
+    if (e instanceof Anthropic.RateLimitError) return "Too many invoices are being read at once. Wait a minute, then click Read again.";
+    return "The invoice reader is unavailable right now. Click Read again in a few minutes, or enter the lines by hand.";
+  }
+  return e instanceof Error ? e.message : "Couldn't read the invoice. Enter the lines by hand.";
+}
+
+// Read an invoice file and replace its lines. Used on upload and by "Read again".
+async function readInto(invoiceId: string, bytes: Buffer, mediaType: string, supplierOverride = "") {
+  const supabase = await createClient();
+  if (!process.env.ANTHROPIC_API_KEY) {
+    await supabase.from("ops_invoices").update({ message: "Automatic reading isn't set up yet, so enter the lines by hand." }).eq("id", invoiceId);
+    return;
+  }
   try {
-    const x = await extractInvoice(bytes, file.type);
+    const x = await extractInvoice(bytes, mediaType);
 
     // Match lines to existing products by barcode, then by SKU = supplier code.
     const barcodes = x.lines.map((l) => l.barcode).filter(Boolean);
@@ -44,21 +62,22 @@ export async function uploadInvoice(_: unknown, f: FormData) {
     const sk = new Map((bySku ?? []).map((p) => [p.sku, p.id]));
 
     await supabase.from("ops_invoices").update({
-      supplier_name: String(f.get("supplier_name") ?? "").trim() || x.supplier_name,
+      supplier_name: supplierOverride || x.supplier_name,
       invoice_number: x.invoice_number,
       invoice_date: /^\d{4}-\d{2}-\d{2}$/.test(x.invoice_date) ? x.invoice_date : null,
       currency: x.currency || "GBP",
       subtotal: x.subtotal, vat: x.vat, total: x.total, shipping: x.shipping ?? 0,
       status: "extracted",
       message: "",
-    }).eq("id", inv.id);
+    }).eq("id", invoiceId);
 
+    await supabase.from("ops_invoice_lines").delete().eq("invoice_id", invoiceId);
     if (x.lines.length) {
       await supabase.from("ops_invoice_lines").insert(
         x.lines.map((l, i) => {
           const product_id = (l.barcode && bc.get(l.barcode)) || (l.supplier_code && sk.get(l.supplier_code)) || null;
           return {
-            invoice_id: inv.id, position: i, description: l.description,
+            invoice_id: invoiceId, position: i, description: l.description,
             supplier_code: l.supplier_code || null, barcode: l.barcode || null,
             qty: Math.round(l.qty), unit_cost: l.unit_cost,
             product_id, create_product: !product_id,
@@ -67,9 +86,21 @@ export async function uploadInvoice(_: unknown, f: FormData) {
       );
     }
   } catch (e) {
-    await supabase.from("ops_invoices").update({ status: "failed", message: e instanceof Error ? e.message : "Couldn't read the invoice." }).eq("id", inv.id);
+    await supabase.from("ops_invoices").update({ status: "failed", message: friendlyError(e) }).eq("id", invoiceId);
   }
-  redirect(`/invoices/${inv.id}`);
+}
+
+export async function readAgain(invoiceId: string) {
+  const supabase = await createClient();
+  const { data: inv } = await supabase.from("ops_invoices").select("status, file_path, file_name, supplier_name").eq("id", invoiceId).single();
+  if (!inv?.file_path) return { error: "There's no file on this invoice." };
+  if (inv.status === "posted") return { error: "This invoice has already been added to stock." };
+  const { data: blob, error } = await supabase.storage.from("ops-invoices").download(inv.file_path);
+  if (error || !blob) return { error: "Couldn't open the stored file." };
+  await readInto(invoiceId, Buffer.from(await blob.arrayBuffer()), blob.type || (inv.file_name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "image/jpeg"), inv.supplier_name);
+  revalidatePath(`/invoices/${invoiceId}`);
+  const { data: after } = await supabase.from("ops_invoices").select("status, message").eq("id", invoiceId).single();
+  return after?.status === "failed" ? { error: after.message } : { ok: "Invoice read. Check the lines below." };
 }
 
 export type LineInput = {
