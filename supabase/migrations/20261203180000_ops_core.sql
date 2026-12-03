@@ -377,3 +377,6 @@ end $$;
 
 revoke execute on function public.ops_import_order(jsonb) from public, anon;
 grant execute on function public.ops_import_order(jsonb) to authenticated, service_role;
+
+-- Units per case for invoice lines (qty and unit_cost stay in single units).
+alter table public.ops_invoice_lines add column if not exists pack integer not null default 1 check (pack > 0);

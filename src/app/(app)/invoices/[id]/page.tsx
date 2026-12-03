@@ -30,7 +30,7 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
         invoice={{ id: inv.id, status: inv.status, supplier_name: inv.supplier_name, invoice_number: inv.invoice_number, shipping: Number(inv.shipping ?? 0), total: inv.total === null ? null : Number(inv.total), subtotal: inv.subtotal === null ? null : Number(inv.subtotal) }}
         initialLines={(lines ?? []).map((l) => ({
           id: l.id, description: l.description, supplier_code: l.supplier_code ?? "", barcode: l.barcode ?? "",
-          qty: l.qty, unit_cost: Number(l.unit_cost), product_id: l.product_id, create_product: l.create_product, skip: l.skip,
+          qty: l.qty, unit_cost: Number(l.unit_cost), pack: l.pack ?? 1, product_id: l.product_id, create_product: l.create_product, skip: l.skip,
         }))}
         products={products ?? []}
       />

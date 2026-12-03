@@ -6,7 +6,7 @@ import { saveLines, postInvoice, type LineInput } from "../actions";
 
 type Inv = { id: string; status: string; supplier_name: string; invoice_number: string; shipping: number; total: number | null; subtotal: number | null };
 
-const blank = (): LineInput => ({ description: "", supplier_code: "", barcode: "", qty: 1, unit_cost: 0, product_id: null, create_product: true, skip: false });
+const blank = (): LineInput => ({ description: "", supplier_code: "", barcode: "", qty: 1, unit_cost: 0, pack: 1, product_id: null, create_product: true, skip: false });
 
 export function LinesEditor({ invoice, initialLines, products }: {
   invoice: Inv; initialLines: LineInput[]; products: { id: string; sku: string; title: string }[];
@@ -37,16 +37,20 @@ export function LinesEditor({ invoice, initialLines, products }: {
       </div>
 
       <div className="card overflow-x-auto">
-        <table className="table min-w-[900px]">
-          <thead><tr><th>Description</th><th>Code</th><th>Barcode</th><th className="w-20">Qty</th><th className="w-28">Unit cost £</th><th className="w-64">Product</th><th>Skip</th></tr></thead>
+        <table className="table min-w-[1100px]">
+          <thead><tr><th>Description</th><th>Code</th><th>Barcode</th><th className="w-20">Cases</th><th className="w-20">Per case</th><th className="w-28">Case price £</th><th className="w-20 text-right">Units</th><th className="w-24 text-right">Unit cost</th><th className="w-64">Product</th><th>Skip</th></tr></thead>
           <tbody>
             {lines.map((l, i) => (
               <tr key={i} className={l.skip ? "opacity-40" : ""}>
                 <td><input disabled={posted} className="input" value={l.description} onChange={(e) => set(i, { description: e.target.value })} /></td>
                 <td><input disabled={posted} className="input font-mono text-xs" value={l.supplier_code} onChange={(e) => set(i, { supplier_code: e.target.value })} /></td>
                 <td><input disabled={posted} className="input font-mono text-xs" value={l.barcode} onChange={(e) => set(i, { barcode: e.target.value })} /></td>
-                <td><input disabled={posted} type="number" className="input" value={l.qty} onChange={(e) => set(i, { qty: Number(e.target.value) })} /></td>
-                <td><input disabled={posted} type="number" step="0.0001" className="input" value={l.unit_cost} onChange={(e) => set(i, { unit_cost: Number(e.target.value) })} /></td>
+                <td><input disabled={posted} type="number" className="input" value={+(l.qty / l.pack).toFixed(3)} onChange={(e) => set(i, { qty: Math.round(Number(e.target.value) * l.pack) })} /></td>
+                <td><input disabled={posted} type="number" min={1} className="input" value={l.pack}
+                  onChange={(e) => { const p = Math.max(1, Math.round(Number(e.target.value) || 1)); set(i, { pack: p, qty: Math.round((l.qty / l.pack) * p), unit_cost: (l.unit_cost * l.pack) / p }); }} /></td>
+                <td><input disabled={posted} type="number" step="0.01" className="input" value={+(l.unit_cost * l.pack).toFixed(4)} onChange={(e) => set(i, { unit_cost: Number(e.target.value) / l.pack })} /></td>
+                <td className="text-right">{l.qty}</td>
+                <td className="text-right">{gbp(l.unit_cost)}</td>
                 <td>
                   <select disabled={posted} className="input" value={l.product_id ?? (l.create_product ? "__new" : "")}
                     onChange={(e) => set(i, e.target.value === "__new" ? { product_id: null, create_product: true } : { product_id: e.target.value || null, create_product: false })}>

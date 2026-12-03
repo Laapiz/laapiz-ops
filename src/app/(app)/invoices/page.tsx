@@ -16,7 +16,7 @@ export default async function InvoicesPage() {
       <h1 className="text-2xl font-semibold">Supplier invoices</h1>
       <section className="card max-w-3xl">
         <h2 className="mb-1 font-semibold">Upload an invoice</h2>
-        <p className="mb-3 text-sm text-slate-500">Upload the PDF or a clear photo. The lines are read for you; check them, then add them to stock.</p>
+        <p className="mb-3 text-sm text-slate-500">Upload the supplier&apos;s PDF invoice or a CSV export. The lines are read for you for free; check them, then add them to stock. Photos and scanned PDFs need the optional AI reader.</p>
         <UploadForm />
       </section>
       <div className="card overflow-x-auto">
