@@ -7,6 +7,7 @@ const ITEMS = [
   { href: "/", label: "Dashboard" },
   { href: "/orders", label: "Orders" },
   { href: "/products", label: "Products & stock" },
+  { href: "/slips", label: "Packing slips" },
   { href: "/invoices", label: "Invoices" },
   { href: "/channels", label: "Channels" },
 ];

@@ -23,12 +23,18 @@ export type ParsedInvoice = {
   pack_column: boolean;
 };
 
-type Cell = { x: number; text: string };
+export type Cell = { x: number; text: string };
 
 export async function pdfRows(bytes: Uint8Array): Promise<Cell[][]> {
+  return (await pdfPages(bytes)).flat();
+}
+
+// Text rows per page, top to bottom, each row's cells left to right.
+export async function pdfPages(bytes: Uint8Array): Promise<Cell[][][]> {
   const { items } = await extractTextItems(bytes);
-  const rows: Cell[][] = [];
+  const pages: Cell[][][] = [];
   for (const page of items) {
+    const rows: Cell[][] = [];
     const byY: { y: number; cells: Cell[] }[] = [];
     for (const it of page) {
       const text = it.str.trim();
@@ -39,8 +45,9 @@ export async function pdfRows(bytes: Uint8Array): Promise<Cell[][]> {
     }
     byY.sort((a, b) => b.y - a.y);
     for (const r of byY) rows.push(r.cells.sort((a, b) => a.x - b.x));
+    pages.push(rows);
   }
-  return rows;
+  return pages;
 }
 
 const MONEY = /^£?-?\d{1,3}(,\d{3})*(\.\d{2,4})$|^£?-?\d+\.\d{2,4}$/;
